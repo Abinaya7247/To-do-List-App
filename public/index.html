@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ABINAYA'S TO-DO LIST</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#0f172a; --bg2:#1e293b; --glass:rgba(255,255,255,.08);
+    --acc:#7c3aed; --acc2:#22d3ee; --txt:#e2e8f0; --mut:#94a3b8;
+    --ok:#10b981; --warn:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:Poppins,system-ui,Segoe UI,Arial; color:var(--txt);
+    background: radial-gradient(1200px 600px at 10% -10%, #1f2937 0%, #0b1220 60%),
+                radial-gradient(800px 800px at 120% 10%, #0e1525 0%, #0b1220 60%),
+                linear-gradient(180deg,#0b1220,#0b1220);
+    min-height:100vh; overflow-x:hidden;
+  }
+  /* animated blobs */
+  .blob{
+    position:fixed; width:600px; height:600px; border-radius:50%;
+    filter: blur(60px); opacity:.25; pointer-events:none; z-index:0;
+    background: radial-gradient(circle at 30% 30%, var(--acc), transparent 60%),
+                radial-gradient(circle at 70% 70%, var(--acc2), transparent 55%);
+    animation: float 20s ease-in-out infinite;
+  }
+  .blob.b2{right:-200px; top:40%; animation-direction:reverse; transform:rotate(35deg)}
+  @keyframes float{
+    0%,100%{transform: translateY(0) translateX(0) scale(1)}
+    50%{transform: translateY(-40px) translateX(20px) scale(1.05)}
+  }
+
+  header{
+    position:sticky; top:0; z-index:5; backdrop-filter: blur(10px);
+    background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0));
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .bar{
+    max-width:1100px; margin:auto; display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px;
+  }
+  .logo{ display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.5px }
+  .logo .dot{ width:10px; height:10px; border-radius:50%; background:linear-gradient(45deg,var(--acc),var(--acc2)); box-shadow:0 0 12px var(--acc2) }
+  .actions{ display:flex; gap:8px }
+  button, .btn{
+    border:none; background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+    color:var(--txt); padding:10px 14px; border-radius:10px; cursor:pointer;
+    border:1px solid rgba(255,255,255,.08);
+    transition: all .2s ease; backdrop-filter: blur(6px);
+  }
+  button:hover,.btn:hover{ transform: translateY(-1px); box-shadow:0 8px 24px rgba(0,0,0,.25) }
+  .primary{ background: linear-gradient(135deg, var(--acc), var(--acc2)); border:none; color:#0b1220; font-weight:700 }
+
+  .wrap{ max-width:1100px; margin:24px auto; padding:0 16px; position:relative; z-index:1 }
+  .panel{
+    display:grid; grid-template-columns: 320px 1fr; gap:16px;
+  }
+  .card{
+    background: var(--glass); border:1px solid rgba(255,255,255,.08);
+    border-radius:16px; padding:16px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .auth h2{ margin:0 0 10px; font-size:20px }
+  .field{ display:flex; flex-direction:column; gap:6px; margin:10px 0 }
+  .field input, .field select, .field textarea{
+    background: rgba(255,255,255,.06); color:var(--txt); border:1px solid rgba(255,255,255,.12);
+    border-radius:10px; padding:10px; outline:none;
+  }
+  .muted{ color:var(--mut); font-size:12px }
+
+  /* Board */
+  .board{
+    display:grid; gap:16px;
+    grid-template-columns: repeat(3, minmax(240px, 1fr));
+  }
+  .col{ min-height:420px; display:flex; flex-direction:column; gap:10px }
+  .col h3{ margin:2px 0 8px; font-size:16px; font-weight:700; letter-spacing:.4px }
+  .drop{
+    flex:1; border-radius:14px; padding:10px; background: rgba(255,255,255,.04);
+    border:1px dashed rgba(255,255,255,.12);
+  }
+  .todo{ border-color: rgba(124,58,237,.45) }
+  .inprogress{ border-color: rgba(34,211,238,.45) }
+  .done{ border-color: rgba(16,185,129,.45) }
+
+  .task{
+    background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.12); border-radius:12px; padding:12px;
+    display:flex; flex-direction:column; gap:8px; cursor:grab; transition: transform .15s ease;
+  }
+  .task:active{ cursor:grabbing }
+  .task:hover{ transform: translateY(-2px) }
+  .row{ display:flex; align-items:center; justify-content:space-between; gap:8px }
+  .tag{
+    font-size:12px; padding:4px 8px; border-radius:999px; background:rgba(124,58,237,.25); border:1px solid rgba(124,58,237,.45);
+  }
+  .due{ font-size:12px; color:var(--warn) }
+  .searchBar{ display:flex; gap:8px; align-items:center; }
+  .searchBar input{ flex:1 }
+
+  .empty{ color:var(--mut); text-align:center; padding:18px 6px; font-size:14px }
+
+  /* Toast */
+  .toast{
+    position:fixed; right:16px; bottom:16px; background:var(--glass); border:1px solid rgba(255,255,255,.12);
+    padding:10px 14px; border-radius:10px; opacity:0; transform: translateY(10px);
+    transition: all .25s ease; z-index:9999
+  }
+  .toast.show{ opacity:1; transform: translateY(0) }
+
+  /* Footer tip */
+  .tip{ margin-top:12px; font-size:12px; color:var(--mut) }
+
+  @media (max-width: 900px){
+    .panel{ grid-template-columns: 1fr; }
+    .board{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="blob"></div><div class="blob b2"></div>
+
+  <header>
+    <div class="bar">
+      <div class="logo"><span class="dot"></span>Abinaya's To-do List</div>
+      <div class="actions">
+        <button id="btnLogout" style="display:none;">Logout</button>
+        <a class="btn" href="https://emoji.supply/kitchen/" target="_blank" rel="noreferrer">✨ Emoji Ideas</a>
+        <a class="btn" href="https://uigradients.com/" target="_blank" rel="noreferrer">🎨 Gradients</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="panel">
+      <!-- LEFT: Auth + Create -->
+      <div class="card">
+        <div class="auth">
+          <h2>Login / Register</h2>
+          <div class="field"><label>Email</label><input type="email" id="email" placeholder="you@example.com"></div>
+          <div class="field"><label>Password</label><input type="password" id="password" placeholder="••••••••"></div>
+          <div style="display:flex; gap:8px;">
+            <button id="btnLogin" class="primary">Login</button>
+            <button id="btnRegister">Register</button>
+          </div>
+          <div class="tip">Test fast: register any email, then login. JWT stored locally.</div>
+        </div>
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,.08); margin:16px 0;">
+        <div>
+          <h2 style="margin:0 0 10px;">New Task</h2>
+          <div class="field"><label>Title</label><input id="title" placeholder="e.g., 🌿 Ship landing page"></div>
+          <div class="field"><label>Details</label><textarea id="details" rows="3" placeholder="Small description…"></textarea></div>
+          <div class="field">
+            <label>Tag</label>
+            <input id="tag" placeholder="design, study, personal…">
+          </div>
+          <div class="field">
+            <label>Due date</label>
+            <input id="due" type="date">
+          </div>
+          <button id="btnAdd" class="primary">Add Task</button>
+          <div class="tip">Shortcut: press <b>Ctrl/Cmd + Enter</b> to add.</div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Board -->
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <h2 style="margin:0;">Your Board</h2>
+          <div class="searchBar" style="min-width:320px;">
+            <input id="search" placeholder="Search title, tag…">
+            <select id="filter">
+              <option value="">All</option>
+              <option value="todo">To-Do</option>
+              <option value="inprogress">In-Progress</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="board" id="board">
+          <div class="col">
+            <h3>To-Do</h3>
+            <div class="drop todo" data-status="todo" id="col-todo"></div>
+          </div>
+          <div class="col">
+            <h3>In-Progress</h3>
+            <div class="drop inprogress" data-status="inprogress" id="col-inprogress"></div>
+          </div>
+          <div class="col">
+            <h3>Done</h3>
+            <div class="drop done" data-status="done" id="col-done"></div>
+          </div>
+        </div>
+        <div class="tip">Drag cards between columns to update status. Click a card to edit. Press <b>Del</b> to delete selected.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Saved</div>
+
+<script>
+  const API = location.origin; // same server
+  let token = localStorage.getItem('token') || '';
+  let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+  let allTodos = [];
+  let selectedId = null;
+
+  const el = id => document.getElementById(id);
+  const toast = (msg)=>{ const t=el('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1500); };
+
+  // --- Auth UI
+  const btnLogout = el('btnLogout');
+  const updateAuthUI = () => {
+    if (token && currentUser) {
+      btnLogout.style.display = '';
+    } else {
+      btnLogout.style.display = 'none';
+    }
+  };
+
+  async function api(path, options={}){
+    const headers = { 'Content-Type':'application/json', ...(token?{Authorization:'Bearer '+token}:{}) };
+    const res = await fetch(API + path, { headers, ...options });
+    if (!res.ok) throw new Error((await res.json()).error || 'Request error');
+    return res.json();
+  }
+
+  // --- Auth handlers
+  el('btnRegister').onclick = async ()=>{
+    try{
+      const email = el('email').value.trim();
+      const password = el('password').value;
+      const data = await api('/api/register',{ method:'POST', body: JSON.stringify({email,password})});
+      token = data.token; currentUser = data.user;
+      localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(currentUser));
+      updateAuthUI(); loadTodos(); toast('Registered & logged in');
+    }catch(e){ toast(e.message); }
+  };
+
+  el('btnLogin').onclick = async ()=>{
+    try{
+      const email = el('email').value.trim();
+      const password = el('password').value;
+      const data = await api('/api/login',{ method:'POST', body: JSON.stringify({email,password})});
+      token = data.token; currentUser = data.user;
+      localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(currentUser));
+      updateAuthUI(); loadTodos(); toast('Logged in');
+    }catch(e){ toast(e.message); }
+  };
+
+  btnLogout.onclick = ()=>{
+    token=''; currentUser=null; allTodos=[]; localStorage.clear(); render();
+    toast('Logged out');
+  };
+
+  // --- Create todo
+  async function addTodo(){
+    if (!token) return toast('Login first');
+    const title = el('title').value.trim();
+    if (!title) return toast('Title required');
+    const details = el('details').value.trim();
+    const tag = el('tag').value.trim();
+    const due_date = el('due').value;
+    try{
+      const t = await api('/api/todos',{ method:'POST', body: JSON.stringify({ title, details, tag, due_date })});
+      allTodos.unshift(t);
+      el('title').value=''; el('details').value=''; el('tag').value=''; el('due').value='';
+      render(); toast('Task added');
+    }catch(e){ toast(e.message); }
+  }
+  el('btnAdd').onclick = addTodo;
+  document.addEventListener('keydown', (evt)=>{
+    if((evt.ctrlKey||evt.metaKey) && evt.key==='Enter'){ addTodo(); }
+    if(evt.key==='Delete' && selectedId){ delTodo(selectedId); }
+  });
+
+  // --- Load & Render
+  async function loadTodos(){
+    if (!token) { render(); return; }
+    try{
+      allTodos = await api('/api/todos');
+      render();
+    }catch(e){ toast(e.message); }
+  }
+
+  function render(){
+    const q = el('search').value.toLowerCase();
+    const filter = el('filter').value;
+    const cols = {
+      todo: el('col-todo'),
+      inprogress: el('col-inprogress'),
+      done: el('col-done')
+    };
+    Object.values(cols).forEach(c => c.innerHTML = '');
+
+    let shown = {todo:0,inprogress:0,done:0};
+    const list = (allTodos||[]).filter(t=>{
+      const okQ = !q || (t.title?.toLowerCase().includes(q) || (t.tag||'').toLowerCase().includes(q) || (t.details||'').toLowerCase().includes(q));
+      const okF = !filter || t.status===filter;
+      return okQ && okF;
+    });
+
+    list.forEach(t=>{
+      const card = document.createElement('div');
+      card.className = 'task';
+      card.draggable = true;
+      card.dataset.id = t.id;
+
+      card.innerHTML = `
+        <div class="row">
+          <div style="font-weight:700">${escapeHtml(t.title)}</div>
+          <div class="row" style="gap:6px">
+            ${t.tag?`<span class="tag">${escapeHtml(t.tag)}</span>`:''}
+            ${t.due_date?`<span class="due">⏰ ${t.due_date}</span>`:''}
+          </div>
+        </div>
+        ${t.details?`<div class="muted">${escapeHtml(t.details)}</div>`:''}
+        <div class="row">
+          <small class="muted">${t.status}</small>
+          <div class="row" style="gap:6px">
+            <button class="btn small" data-edit="${t.id}">Edit</button>
+            <button class="btn small" data-del="${t.id}">Del</button>
+          </div>
+        </div>
+      `;
+
+      // selection
+      card.onclick = ()=>{ document.querySelectorAll('.task').forEach(n=>n.style.outline='none'); card.style.outline='2px solid rgba(255,255,255,.25)'; selectedId=t.id; };
+
+      // drag
+      card.addEventListener('dragstart', (e)=>{ e.dataTransfer.setData('text/plain', String(t.id)); });
+
+      cols[t.status || 'todo'].appendChild(card);
+      shown[t.status||'todo']++;
+    });
+
+    // Empty states
+    Object.entries(cols).forEach(([k, c])=>{
+      if (!c.children.length) c.innerHTML = `<div class="empty">No items here…</div>`;
+    });
+
+    updateAuthUI();
+  }
+
+  // drag target handlers
+  document.querySelectorAll('.drop').forEach(zone=>{
+    zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.style.background='rgba(255,255,255,.08)'; });
+    zone.addEventListener('dragleave', e=>{ zone.style.background='rgba(255,255,255,.04)'; });
+    zone.addEventListener('drop', async e=>{
+      e.preventDefault(); zone.style.background='rgba(255,255,255,.04)';
+      const id = Number(e.dataTransfer.getData('text/plain'));
+      const status = zone.dataset.status;
+      const t = allTodos.find(x=>x.id===id);
+      if (t && t.status!==status){ await updateTodo(id, { status }); }
+    });
+  });
+
+  // edit/delete buttons (event delegation)
+  document.addEventListener('click', async (e)=>{
+    const editId = e.target?.dataset?.edit;
+    const delId = e.target?.dataset?.del;
+    if(editId){
+      const t = allTodos.find(x=>x.id===Number(editId));
+      if(!t) return;
+      const title = prompt('Edit title', t.title);
+      if (title===null) return;
+      const details = prompt('Edit details', t.details||'') ?? '';
+      const tag = prompt('Edit tag', t.tag||'') ?? '';
+      const due_date = prompt('Edit due date (YYYY-MM-DD)', t.due_date||'') ?? '';
+      await updateTodo(t.id, { title, details, tag, due_date });
+    }
+    if(delId){
+      if(confirm('Delete this task?')) await delTodo(Number(delId));
+    }
+  });
+
+  async function updateTodo(id, payload){
+    try{
+      const updated = await api('/api/todos/'+id, { method:'PUT', body: JSON.stringify(payload) });
+      const idx = allTodos.findIndex(x=>x.id===id);
+      if (idx>=0) allTodos[idx] = updated;
+      render(); toast('Updated');
+    }catch(e){ toast(e.message); }
+  }
+
+  async function delTodo(id){
+    try{
+      await api('/api/todos/'+id, { method:'DELETE' });
+      allTodos = allTodos.filter(x=>x.id!==id);
+      if (selectedId===id) selectedId=null;
+      render(); toast('Deleted');
+    }catch(e){ toast(e.message); }
+  }
+
+  // search/filter
+  el('search').oninput = render;
+  el('filter').onchange = render;
+
+  function escapeHtml(s=''){
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // init
+  loadTodos();
+</script>
+</body>
+</html>
